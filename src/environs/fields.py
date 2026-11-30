@@ -74,7 +74,7 @@ class TimeDelta(fields.TimeDelta):
     _ISO_8601_REGEX = re.compile(
         r"^(?:\s*)"  # optional leading whitespace
         r"(?P<sign>[+-]?)"  # optional sign
-        r"P"  # designator
+        r"P(?=.*\d)"  # designator
         r"(?:(?P<weeks>\d+(?:\.\d+)?)W|"  # weeks variant
         r"(?:(?P<days>\d+(?:\.\d+)?)D)?"  # days
         r"(?:T"  # time designator
