@@ -246,6 +246,8 @@ def _preprocess_dict(
 ) -> typing.Mapping:
     if isinstance(value, Mapping):
         return value
+    if not value:
+        return {}
     subcast_keys_instance: ma.fields.Field
     if subcast_keys:
         subcast_keys_instance = _make_subcast_field(subcast_keys)(**kwargs)
@@ -257,14 +259,16 @@ def _preprocess_dict(
     else:
         subcast_values_instance = ma.fields.Raw()
 
-    return {
-        subcast_keys_instance.deserialize(
-            key.strip(),
-        ): subcast_values_instance.deserialize(val.strip())
-        for key, val in (
-            item.split(key_value_delimiter, 1) for item in value.split(delimiter) if value
+    parsed = {}
+    for item in value.split(delimiter):
+        parts = item.split(key_value_delimiter, 1)
+        if len(parts) != 2:
+            raise ma.ValidationError(f"Invalid dict entry: {item!r}.")
+        key, val = parts
+        parsed[subcast_keys_instance.deserialize(key.strip())] = (
+            subcast_values_instance.deserialize(val.strip())
         )
-    }
+    return parsed
 
 
 def _preprocess_json(value: str | typing.Mapping | list, **kwargs) -> typing.Any:

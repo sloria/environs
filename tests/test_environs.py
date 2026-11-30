@@ -203,6 +203,20 @@ class TestCasting:
         set_env({"DICT": "expr1=1 < 2,expr2=(1+1) = 2"})
         assert env.dict("DICT") == {"expr1": "1 < 2", "expr2": "(1+1) = 2"}
 
+    def test_dict_with_malformed_entry(self, set_env, env: environs.Env):
+        set_env({"DICT": "key1=1,key2"})
+        with pytest.raises(environs.EnvValidationError) as excinfo:
+            env.dict("DICT")
+        assert "Invalid dict entry" in str(excinfo.value)
+
+    def test_dict_with_malformed_entry_deferred(self, set_env):
+        deferred_env = environs.Env(eager=False)
+        set_env({"DICT": "key1=1,key2"})
+        assert deferred_env.dict("DICT") is None
+        with pytest.raises(environs.EnvValidationError) as excinfo:
+            deferred_env.seal()
+        assert "DICT" in excinfo.value.error_messages
+
     def test_decimal_cast(self, set_env, env: environs.Env):
         set_env({"DECIMAL": "12.34"})
         assert env.decimal("DECIMAL") == Decimal("12.34")
