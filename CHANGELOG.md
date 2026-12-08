@@ -2,6 +2,11 @@
 
 ## unreleased
 
+Features:
+
+- Add `ignore_empty` to `Env` and `FileAwareEnv` to treat empty and
+  whitespace-only values as unset.
+
 Other changes:
 
 - Drop support for Python 3.10, which is EOL.

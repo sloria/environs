@@ -21,6 +21,7 @@ It allows you to store configuration separate from your code, as per
   - [Reading a specific file](#reading-a-specific-file)
 - [Handling prefixes](#handling-prefixes)
 - [Variable expansion](#variable-expansion)
+- [Ignoring empty values](#ignoring-empty-values)
 - [Validation](#validation)
 - [Deferred validation](#deferred-validation)
 - [URL schemes](#url-schemes)
@@ -245,6 +246,21 @@ env = Env(expand_vars=True)
 
 connection_url = env("CONNECTION_URL")  # =>'https://sloria:secret@localhost'
 year = env.int("YEAR")  # =>2020
+```
+
+## Ignoring empty values
+
+By default, a variable set to an empty string (`FOO=`) is read as `""`. Pass `ignore_empty=True` to treat empty and whitespace-only values as unset, so defaults apply and required variables raise.
+
+```python
+# export PORT=
+# export SENTRY_DSN=
+
+from environs import Env
+
+env = Env(ignore_empty=True)
+port = env.int("PORT", 8000)  # => 8000
+sentry_dsn = env.str("SENTRY_DSN", None)  # => None
 ```
 
 ## Validation

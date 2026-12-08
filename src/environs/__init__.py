@@ -322,6 +322,10 @@ def _dj_cache_url_parser(value: str, **kwargs) -> dict:
         raise ma.ValidationError(error.args[0]) from error
 
 
+def _is_blank(value: typing.Any) -> _BoolType:
+    return isinstance(value, str) and not value.strip()
+
+
 class Env:
     """An environment variable reader."""
 
@@ -376,10 +380,12 @@ class Env:
         eager: _BoolType = True,
         expand_vars: _BoolType = False,
         prefix: _StrType | None = None,
+        ignore_empty: _BoolType = False,
     ):
         self.eager = eager
         self._sealed: bool = False
         self.expand_vars = expand_vars
+        self.ignore_empty = ignore_empty
         self._fields: dict[_StrType, ma.fields.Field] = {}
         self._values: dict[_StrType, typing.Any] = {}
         self._errors: ErrorMapping = collections.defaultdict(list)
@@ -550,8 +556,25 @@ class Env:
         The ``proxied`` flag is recursively passed if a proxy lookup is required
         to get a proxy env key.
         """
+        env_key, value, proxied_key = self._resolve_from_environ(
+            key, default, proxied=proxied
+        )
+        if self.ignore_empty and not proxied and _is_blank(value):
+            value = default
+        return env_key, value, proxied_key
+
+    def _resolve_from_environ(
+        self,
+        key: _StrType,
+        default: typing.Any,
+        *,
+        proxied: _BoolType,
+    ) -> tuple[_StrType, typing.Any, _StrType | None]:
         env_key = self._get_key(key, omit_prefix=proxied)
         value = self._get_value(env_key, default)
+        # a blank variable inside an expansion is kept unless it has a fallback
+        if self.ignore_empty and proxied and default is not Ellipsis and _is_blank(value):
+            value = default
         if hasattr(value, "strip"):
             expand_match = self.expand_vars and _EXPANDED_VAR_PATTERN.fullmatch(value)
             if expand_match:  # Full match expand_vars - special case keep default
@@ -620,15 +643,22 @@ class FileAwareEnv(Env):
         expand_vars: _BoolType = False,
         prefix: _StrType | None = None,
         strip_whitespace: _BoolType = False,
+        ignore_empty: _BoolType = False,
     ):
         self.file_suffix: _StrType = file_suffix
         self.strip_whitespace: _BoolType = strip_whitespace
-        super().__init__(eager=eager, expand_vars=expand_vars, prefix=prefix)
+        super().__init__(
+            eager=eager,
+            expand_vars=expand_vars,
+            prefix=prefix,
+            ignore_empty=ignore_empty,
+        )
 
     def _get_value(self, env_key: _StrType, default: typing.Any) -> typing.Any:
         """Return the contents of the file referenced in key <env_key>_FILE, if present."""
         file_key = f"{env_key}{self.file_suffix}"
-        if file_path := os.environ.get(file_key) or self._environ.get(file_key):
+        file_path = os.environ.get(file_key) or self._environ.get(file_key)
+        if file_path and not (self.ignore_empty and _is_blank(file_path)):
             try:
                 value: _StrType = Path(file_path).read_text()
                 return value.strip() if self.strip_whitespace else value
