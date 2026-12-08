@@ -1,6 +1,6 @@
 # Changelog
 
-## unreleased
+## 15.3.0 (2026-12-08)
 
 Features:
 
