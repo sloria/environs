@@ -25,9 +25,9 @@ from .exceptions import (
 
 if typing.TYPE_CHECKING:
     import datetime as dt
-    import decimal
-    import uuid
+    from decimal import Decimal
     from urllib.parse import ParseResult
+    from uuid import UUID
 
     from .types import (
         DictFieldMethod,
@@ -63,6 +63,7 @@ _T = typing.TypeVar("_T")
 _StrType: typing.TypeAlias = str
 _BoolType: typing.TypeAlias = bool
 _IntType: typing.TypeAlias = int
+_FloatType: typing.TypeAlias = float
 _ListType: typing.TypeAlias = list
 _DictType: typing.TypeAlias = dict
 
@@ -331,11 +332,11 @@ class Env:
 
     __call__: FieldMethod[typing.Any] = _field2method(ma.fields.Raw, "__call__")
 
-    int: FieldMethod[int] = _field2method(ma.fields.Int, "int")
-    bool: FieldMethod[bool] = _field2method(ma.fields.Bool, "bool")
-    str: FieldMethod[str] = _field2method(ma.fields.Str, "str")
-    float: FieldMethod[float] = _field2method(ma.fields.Float, "float")
-    decimal: FieldMethod[decimal.Decimal] = _field2method(ma.fields.Decimal, "decimal")
+    int: FieldMethod[_IntType] = _field2method(ma.fields.Int, "int")
+    bool: FieldMethod[_BoolType] = _field2method(ma.fields.Bool, "bool")
+    str: FieldMethod[_StrType] = _field2method(ma.fields.Str, "str")
+    float: FieldMethod[_FloatType] = _field2method(ma.fields.Float, "float")
+    decimal: FieldMethod[Decimal] = _field2method(ma.fields.Decimal, "decimal")
     list: ListFieldMethod = _field2method(
         _make_list_field,
         "list",
@@ -366,7 +367,7 @@ class Env:
     path: FieldMethod[Path] = _field2method(fields.Path, "path")
     log_level: FieldMethod[_IntType] = _field2method(fields.LogLevel, "log_level")
 
-    uuid: FieldMethod[uuid.UUID] = _field2method(ma.fields.UUID, "uuid")
+    uuid: FieldMethod[UUID] = _field2method(ma.fields.UUID, "uuid")
     url: FieldMethod[ParseResult] = _field2method(fields.Url, "url")
 
     enum: EnumFieldMethod = _field2method(ma.fields.Enum, "enum")
