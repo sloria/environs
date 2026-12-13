@@ -67,7 +67,69 @@ _FloatType: typing.TypeAlias = float
 _ListType: typing.TypeAlias = list
 _DictType: typing.TypeAlias = dict
 
-_EXPANDED_VAR_PATTERN = re.compile(r"(?<!\\)\$\{([A-Za-z0-9_]+)(:-[^\}:]*)?\}")
+_EXPANSION_NAME_PATTERN = re.compile(r"[A-Za-z0-9_]+")
+_EXPANSION_OPERATORS = (":-", ":+", ":=", "-", "+", "=")
+_UNSET = object()
+
+
+def _parse_expansions(
+    value: str,
+) -> list[tuple[int, int, str, str | None, str | None]]:
+    """Find shell-style expansions in ``value``.
+
+    Returns ``(start, end, name, operator, word)`` for each expansion.
+    The word may itself contain expansions, so the closing brace is found
+    by balancing nested ``${`` sequences rather than with a regex.
+    Anything malformed or unsupported is left as literal text.
+    """
+    expansions = []
+    index = 0
+    while index < len(value):
+        start = value.find("${", index)
+        if start == -1:
+            break
+        if start > 0 and value[start - 1] == "\\":
+            index = start + 2
+            continue
+        name_match = _EXPANSION_NAME_PATTERN.match(value, start + 2)
+        if name_match is None:
+            index = start + 2
+            continue
+        name = name_match.group()
+        cursor = name_match.end()
+        if cursor < len(value) and value[cursor] == "}":
+            expansions.append((start, cursor + 1, name, None, None))
+            index = cursor + 1
+            continue
+        operator = next(
+            (op for op in _EXPANSION_OPERATORS if value.startswith(op, cursor)),
+            None,
+        )
+        if operator is None:
+            index = start + 2
+            continue
+        word_start = cursor + len(operator)
+        depth = 0
+        cursor = word_start
+        end = None
+        while cursor < len(value):
+            if value.startswith("${", cursor) and value[cursor - 1] != "\\":
+                depth += 1
+                cursor += 2
+            elif value[cursor] == "}":
+                if depth == 0:
+                    end = cursor
+                    break
+                depth -= 1
+                cursor += 1
+            else:
+                cursor += 1
+        if end is None:
+            index = start + 2
+            continue
+        expansions.append((start, end + 1, name, operator, value[word_start:end]))
+        index = end + 1
+    return expansions
 
 
 # Reexport marshmallow's validate module and ValidationError.
@@ -393,6 +455,10 @@ class Env:
         self._prefix: _StrType | None = prefix
         self.__custom_parsers__: dict[_StrType, ParserMethod] = {}
         self._environ: dict[_StrType, _StrType] = {}
+        # Values assigned by ${NAME=word} / ${NAME:=word} expansions.
+        # Kept on the instance so os.environ is never mutated, and checked
+        # first so an assignment is visible to later lookups.
+        self._assigned_environ: dict[_StrType, _StrType] = {}
 
     def __repr__(self) -> _StrType:
         return f"<{self.__class__.__name__}(eager={self.eager}, expand_vars={self.expand_vars})>"
@@ -572,56 +638,83 @@ class Env:
         proxied: _BoolType,
     ) -> tuple[_StrType, typing.Any, _StrType | None]:
         env_key = self._get_key(key, omit_prefix=proxied)
-        value = self._get_value(env_key, default)
+        raw_value = self._lookup_value(env_key)
+        from_default = raw_value is _UNSET
+        value = default if from_default else raw_value
         # a blank variable inside an expansion is kept unless it has a fallback
         if self.ignore_empty and proxied and default is not Ellipsis and _is_blank(value):
             value = default
-        if hasattr(value, "strip"):
-            expand_match = self.expand_vars and _EXPANDED_VAR_PATTERN.fullmatch(value)
-            if expand_match:  # Full match expand_vars - special case keep default
-                proxied_key: _StrType = expand_match.groups()[0]
-                subs_default: _StrType | None = expand_match.groups()[1]
-                if subs_default is not None:
-                    default = subs_default[2:]
-                elif (
-                    value == default
-                ):  # if we have used default, don't use it recursively
-                    default = Ellipsis
-                return (
-                    key,
-                    self._get_from_environ(proxied_key, default, proxied=True)[1],
-                    proxied_key,
-                )
-            expand_search = self.expand_vars and _EXPANDED_VAR_PATTERN.search(value)
-            if (
-                expand_search
-            ):  # Multiple or in text match expand_vars - General case - default lost
-                return self._expand_vars(env_key, value)
+        if self.expand_vars and hasattr(value, "strip"):
+            expansions = _parse_expansions(value)
+            if len(expansions) == 1 and expansions[0][:2] == (0, len(value)):
+                # Full match expand_vars - special case keep default
+                _, _, name, operator, word = expansions[0]
+                expanded, source_key = self._evaluate_expansion(name, operator, word)
+                if expanded is Ellipsis and default is not Ellipsis and not from_default:
+                    expanded = default
+                return key, expanded, source_key
+            if expansions:  # Multiple or in text match expand_vars
+                expanded, source_key = self._expand_string(value)
+                return env_key, expanded, source_key
             # Remove escaped $
-            if self.expand_vars and r"\$" in value:
-                value = value.replace(r"\$", "$")
+            value = value.replace(r"\$", "$")
         return env_key, value, None
 
-    def _expand_vars(
-        self, parsed_key: _StrType, value: _StrType
-    ) -> tuple[_StrType, typing.Any, _StrType | None]:
+    def _lookup_value(self, env_key: _StrType) -> typing.Any:
+        if env_key in self._assigned_environ:
+            return self._assigned_environ[env_key]
+        return self._get_value(env_key, _UNSET)
+
+    def _expand_string(self, value: _StrType) -> tuple[typing.Any, _StrType | None]:
+        """Expand every expansion in ``value``.
+
+        Returns ``(expanded, key)`` where key is the missing variable when
+        the result is Ellipsis, otherwise the last variable expanded.
+        """
         ret = ""
         prev_start = 0
-        for match in _EXPANDED_VAR_PATTERN.finditer(value):
-            env_key = match.group(1)
-            env_default = match.group(2)
-            if env_default is None:  # noqa: SIM108
-                env_default = Ellipsis
-            else:
-                env_default = env_default[2:]  # trim ':-' from default
-            _, env_value, _ = self._get_from_environ(env_key, env_default, proxied=True)
-            if env_value is Ellipsis:
-                return parsed_key, env_value, env_key
-            ret += value[prev_start : match.start()] + env_value
-            prev_start = match.end()
-        ret += value[prev_start:]
+        source_key = None
+        for start, end, name, operator, word in _parse_expansions(value):
+            expanded, source_key = self._evaluate_expansion(name, operator, word)
+            if expanded is Ellipsis:
+                return Ellipsis, source_key
+            ret += value[prev_start:start].replace(r"\$", "$") + expanded
+            prev_start = end
+        ret += value[prev_start:].replace(r"\$", "$")
+        return ret, source_key
 
-        return parsed_key, ret, env_key
+    def _evaluate_expansion(
+        self, name: _StrType, operator: _StrType | None, word: _StrType | None
+    ) -> tuple[typing.Any, _StrType | None]:
+        raw_value = self._lookup_value(name)
+        is_unset = raw_value is _UNSET
+        value = ""
+        if not is_unset:
+            value, source_key = self._expand_string(raw_value)
+            if value is Ellipsis:
+                return Ellipsis, source_key
+        if operator is None:
+            return (Ellipsis, name) if is_unset else (value, name)
+        # The colon forms also trigger on an empty value. With ignore_empty,
+        # a blank value counts as empty, as it did for :- fallbacks before.
+        is_empty = not is_unset and (
+            value == "" or (self.ignore_empty and _is_blank(value))
+        )
+        triggered = is_unset or (operator.startswith(":") and is_empty)
+        if operator.endswith("+"):
+            return ("", name) if triggered else self._expand_word(word, name)
+        if not triggered:
+            return value, name
+        expanded, source_key = self._expand_word(word, name)
+        if expanded is not Ellipsis and operator.endswith("="):
+            self._assigned_environ[name] = expanded
+        return expanded, source_key
+
+    def _expand_word(
+        self, word: _StrType | None, name: _StrType
+    ) -> tuple[typing.Any, _StrType | None]:
+        expanded, source_key = self._expand_string(word or "")
+        return expanded, source_key or name
 
     def _get_key(self, key: _StrType, *, omit_prefix: _BoolType = False) -> _StrType:
         return self._prefix + key if self._prefix and not omit_prefix else key

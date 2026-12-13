@@ -1280,6 +1280,97 @@ class TestExpandVars:
         )
         assert env.str("B") == "Val_A;Val_B;"
 
+    def test_default_operators(self, env: environs.Env, set_env):
+        set_env(
+            {
+                "SET_VAR": "value",
+                "EMPTY_VAR": "",
+                "UNSET_DASH": "${EXPAND_UNSET-fallback}",
+                "UNSET_COLON_DASH": "${EXPAND_UNSET:-fallback}",
+                "EMPTY_DASH": "${EMPTY_VAR-fallback}",
+                "EMPTY_COLON_DASH": "${EMPTY_VAR:-fallback}",
+                "SET_COLON_DASH": "${SET_VAR:-fallback}",
+                "COLON_IN_WORD": "${EXPAND_UNSET:-http://localhost:8000}",
+            },
+        )
+        assert env.str("UNSET_DASH") == "fallback"
+        assert env.str("UNSET_COLON_DASH") == "fallback"
+        # Without the colon, an empty value is kept
+        assert env.str("EMPTY_DASH") == ""
+        assert env.str("EMPTY_COLON_DASH") == "fallback"
+        assert env.str("SET_COLON_DASH") == "value"
+        assert env.str("COLON_IN_WORD") == "http://localhost:8000"
+
+    def test_alternate_operators(self, env: environs.Env, set_env):
+        set_env(
+            {
+                "SET_VAR": "value",
+                "EMPTY_VAR": "",
+                "UNSET_PLUS": "a${EXPAND_UNSET+alternate}b",
+                "EMPTY_PLUS": "${EMPTY_VAR+alternate}",
+                "EMPTY_COLON_PLUS": "a${EMPTY_VAR:+alternate}b",
+                "SET_PLUS": "${SET_VAR+alternate}",
+                "SET_COLON_PLUS": "${SET_VAR:+alternate}",
+            },
+        )
+        assert env.str("UNSET_PLUS") == "ab"
+        assert env.str("EMPTY_PLUS") == "alternate"
+        assert env.str("EMPTY_COLON_PLUS") == "ab"
+        assert env.str("SET_PLUS") == "alternate"
+        assert env.str("SET_COLON_PLUS") == "alternate"
+
+    def test_assign_operators(self, env: environs.Env, set_env):
+        set_env(
+            {
+                "SET_VAR": "value",
+                "EMPTY_ASSIGN": "",
+                "ASSIGN_UNSET": "${EXPAND_ASSIGNED=assigned}",
+                "ASSIGN_EMPTY": "${EMPTY_ASSIGN:=filled}",
+                "ASSIGN_SET": "${SET_VAR:=other}",
+                "EMPTY_NO_COLON": "${EMPTY_NO_COLON_VAR=assigned}",
+                "EMPTY_NO_COLON_VAR": "",
+            },
+        )
+        assert env.str("ASSIGN_UNSET") == "assigned"
+        # The assignment is visible to later lookups on this instance,
+        # without mutating os.environ
+        assert env.str("EXPAND_ASSIGNED") == "assigned"
+        assert "EXPAND_ASSIGNED" not in os.environ
+        assert env.str("ASSIGN_EMPTY") == "filled"
+        assert env.str("EMPTY_ASSIGN") == "filled"
+        assert env.str("ASSIGN_SET") == "value"
+        assert env.str("EMPTY_NO_COLON") == ""
+
+    def test_nested_expansions(self, env: environs.Env, set_env):
+        set_env(
+            {
+                "INNER": "inner",
+                "NESTED_DEFAULT": "${EXPAND_UNSET:-${INNER}}",
+                "NESTED_FALLBACK": "${EXPAND_UNSET:-${ALSO_UNSET:-deep}}",
+                "NESTED_ALTERNATE": "${INNER:+${INNER}-suffix}",
+                "NESTED_IN_TEXT": "a ${EXPAND_UNSET:-${INNER}} b ${INNER}",
+                "NESTED_ASSIGN": "${EXPAND_NESTED_ASSIGNED:=${INNER}}",
+            },
+        )
+        assert env.str("NESTED_DEFAULT") == "inner"
+        assert env.str("NESTED_FALLBACK") == "deep"
+        assert env.str("NESTED_ALTERNATE") == "inner-suffix"
+        assert env.str("NESTED_IN_TEXT") == "a inner b inner"
+        assert env.str("NESTED_ASSIGN") == "inner"
+        assert env.str("EXPAND_NESTED_ASSIGNED") == "inner"
+
+    def test_nested_unset_still_errors(self, env: environs.Env, set_env):
+        set_env({"BROKEN": "${EXPAND_UNSET:-${MISSING_INNER}}"})
+        with pytest.raises(
+            environs.EnvError,
+            match=r'Environment variable "MISSING_INNER" not set',
+        ):
+            env.str("BROKEN")
+
+    def test_unsupported_expansion_is_literal(self, env: environs.Env, set_env):
+        set_env({"LITERAL": "${SET_VAR#prefix}", "SET_VAR": "value"})
+        assert env.str("LITERAL") == "${SET_VAR#prefix}"
+
 
 class TestFileAwareEnv:
     @pytest.fixture
