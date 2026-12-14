@@ -113,24 +113,25 @@ class TimeDelta(fields.TimeDelta):
                         microseconds=int(groups[6]),
                     )
 
-            elif data_format == "iso8601":
-                # Try ISO 8601 matching
-                if iso_match := self._ISO_8601_REGEX.match(value):
-                    parts = iso_match.groupdict()
-                    sign = -1.0 if parts.get("sign") == "-" else 1.0
-                    total_seconds = 0.0
-                    if parts.get("weeks") is not None:
-                        total_seconds += float(parts["weeks"]) * 7 * 24 * 3600
-                    else:
-                        if parts.get("days") is not None:
-                            total_seconds += float(parts["days"]) * 24 * 3600
-                        if parts.get("hours") is not None:
-                            total_seconds += float(parts["hours"]) * 3600
-                        if parts.get("minutes") is not None:
-                            total_seconds += float(parts["minutes"]) * 60
-                        if parts.get("seconds") is not None:
-                            total_seconds += float(parts["seconds"])
-                    return timedelta(seconds=sign * total_seconds)
+            # Try ISO 8601 matching
+            elif data_format == "iso8601" and (
+                iso_match := self._ISO_8601_REGEX.match(value)
+            ):
+                parts = iso_match.groupdict()
+                sign = -1.0 if parts.get("sign") == "-" else 1.0
+                total_seconds = 0.0
+                if parts.get("weeks") is not None:
+                    total_seconds += float(parts["weeks"]) * 7 * 24 * 3600
+                else:
+                    if parts.get("days") is not None:
+                        total_seconds += float(parts["days"]) * 24 * 3600
+                    if parts.get("hours") is not None:
+                        total_seconds += float(parts["hours"]) * 3600
+                    if parts.get("minutes") is not None:
+                        total_seconds += float(parts["minutes"]) * 60
+                    if parts.get("seconds") is not None:
+                        total_seconds += float(parts["seconds"])
+                return timedelta(seconds=sign * total_seconds)
 
         return super()._deserialize(value, *args, **kwargs)
 
