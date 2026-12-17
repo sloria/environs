@@ -174,9 +174,11 @@ env.int("PORT")  # => 4567
 
 ### Reading a specific file
 
-By default, `Env.read_env` will look for a `.env` file in current
-directory and (if no .env exists in the CWD) recurse
-upwards until a `.env` file is found.
+By default, `Env.read_env()` starts looking for `.env` in the directory of
+the Python file that calls it. If the file is absent, it searches parent
+directories. Pass `recurse=False` to check only the starting directory, or
+pass an explicit path to select a different starting location. A relative
+path you pass explicitly is interpreted from the current working directory.
 
 You can also read a specific file:
 
@@ -192,6 +194,10 @@ env.read_env(".env.test", recurse=False)
 assert env("A") == "foo"
 assert env.int("B") == 123
 ```
+
+When loading multiple files into one `Env` instance, pass `override=True`
+to replace values from an earlier file. Values already set in `os.environ`
+still take precedence when you read them through `Env`.
 
 ## Handling prefixes
 
