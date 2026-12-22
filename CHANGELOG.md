@@ -6,6 +6,9 @@ Bug fixes:
 
 - Fix type-cast methods type annotations for ty ([#519](https://github.com/sloria/environs/pull/519)).
   Thanks [zeevro](https://github.com/zeevro) for the PR.
+- `env.dict` now raises `EnvValidationError` for an item without the
+  key/value delimiter, instead of a bare `ValueError`
+  ([#499](https://github.com/sloria/environs/issues/499)).
 
 ## 15.3.0 (2026-12-08)
 

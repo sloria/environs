@@ -203,6 +203,22 @@ class TestCasting:
         set_env({"DICT": "expr1=1 < 2,expr2=(1+1) = 2"})
         assert env.dict("DICT") == {"expr1": "1 < 2", "expr2": "(1+1) = 2"}
 
+    @pytest.mark.parametrize("value", ["a=1,b", "a=1,"])
+    def test_dict_item_without_delimiter(self, set_env, env: environs.Env, value):
+        set_env({"DICT": value})
+        with pytest.raises(environs.EnvValidationError):
+            env.dict("DICT")
+
+    def test_dict_item_without_delimiter_not_eager(self, set_env):
+        set_env({"DICT": "a=1,b", "PORT": "notint"})
+        env = environs.Env(eager=False)
+        assert env.dict("DICT") is None
+        assert env.int("PORT") is None
+        with pytest.raises(environs.EnvValidationError) as excinfo:
+            env.seal()
+        assert "DICT" in str(excinfo.value)
+        assert "PORT" in str(excinfo.value)
+
     def test_decimal_cast(self, set_env, env: environs.Env):
         set_env({"DECIMAL": "12.34"})
         assert env.decimal("DECIMAL") == Decimal("12.34")
