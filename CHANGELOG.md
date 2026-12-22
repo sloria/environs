@@ -6,6 +6,9 @@ Bug fixes:
 
 - Fix type-cast methods type annotations for ty ([#519](https://github.com/sloria/environs/pull/519)).
   Thanks [zeevro](https://github.com/zeevro) for the PR.
+- `env.list` strips whitespace around each item, consistent with `env.dict`
+  ([#528](https://github.com/sloria/environs/issues/528)).
+  Thanks [arynull](https://github.com/arynull) for reporting.
 
 ## 15.3.0 (2026-12-08)
 
