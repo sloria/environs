@@ -68,6 +68,7 @@ _ListType: typing.TypeAlias = list
 _DictType: typing.TypeAlias = dict
 
 _EXPANDED_VAR_PATTERN = re.compile(r"(?<!\\)\$\{([A-Za-z0-9_]+)(:-[^\}:]*)?\}")
+_MAX_EXPAND_PASSES = 10  # guard against values that expand to themselves
 
 
 # Reexport marshmallow's validate module and ValidationError.
@@ -605,21 +606,33 @@ class Env:
     def _expand_vars(
         self, parsed_key: _StrType, value: _StrType
     ) -> tuple[_StrType, typing.Any, _StrType | None]:
-        ret = ""
-        prev_start = 0
-        for match in _EXPANDED_VAR_PATTERN.finditer(value):
-            env_key = match.group(1)
-            env_default = match.group(2)
-            if env_default is None:  # noqa: SIM108
-                env_default = Ellipsis
-            else:
-                env_default = env_default[2:]  # trim ':-' from default
-            _, env_value, _ = self._get_from_environ(env_key, env_default, proxied=True)
-            if env_value is Ellipsis:
-                return parsed_key, env_value, env_key
-            ret += value[prev_start : match.start()] + env_value
-            prev_start = match.end()
-        ret += value[prev_start:]
+        ret = value
+        # A substitution can itself produce an expansion, for example when the
+        # default of an outer ${VAR:-default} contains an inner ${OTHER:-value}.
+        # Expand until no match is left, so the result does not depend on
+        # whether the value came from the environment or from a .env file.
+        for _ in range(_MAX_EXPAND_PASSES):
+            expanded = ""
+            prev_start = 0
+            matches = list(_EXPANDED_VAR_PATTERN.finditer(ret))
+            if not matches:
+                break
+            for match in matches:
+                env_key = match.group(1)
+                env_default = match.group(2)
+                if env_default is None:  # noqa: SIM108
+                    env_default = Ellipsis
+                else:
+                    env_default = env_default[2:]  # trim ':-' from default
+                _, env_value, _ = self._get_from_environ(env_key, env_default, proxied=True)
+                if env_value is Ellipsis:
+                    return parsed_key, env_value, env_key
+                expanded += ret[prev_start : match.start()] + env_value
+                prev_start = match.end()
+            expanded += ret[prev_start:]
+            if expanded == ret:
+                break
+            ret = expanded
 
         return parsed_key, ret, env_key
 

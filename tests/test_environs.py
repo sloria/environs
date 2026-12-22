@@ -1251,6 +1251,17 @@ class TestExpandVars:
         )
         assert env.str("PGURL") == "postgres://gnarvaja:secret@localhost"
 
+    def test_expand_vars_in_default(self, env: environs.Env, set_env):
+        set_env(
+            {
+                "NESTED_DEFAULT": "${MISSING:-${ALSO_MISSING:-fallback}}",
+                "NESTED_DEFAULT_SET": "${MISSING:-${INNER:-fallback}}",
+                "INNER": "innervalue",
+            },
+        )
+        assert env.str("NESTED_DEFAULT") == "fallback"
+        assert env.str("NESTED_DEFAULT_SET") == "innervalue"
+
     def test_escaped_expand(self, env: environs.Env, set_env):
         set_env({"ESCAPED_EXPAND": r"\${ESCAPED}", "ESCAPED": "fail"})
         assert env.str("ESCAPED_EXPAND") == r"${ESCAPED}"
