@@ -624,7 +624,9 @@ class Env:
                     env_default = Ellipsis
                 else:
                     env_default = env_default[2:]  # trim ':-' from default
-                _, env_value, _ = self._get_from_environ(env_key, env_default, proxied=True)
+                _, env_value, _ = self._get_from_environ(
+                    env_key, env_default, proxied=True
+                )
                 if env_value is Ellipsis:
                     return parsed_key, env_value, env_key
                 expanded += ret[prev_start : match.start()] + env_value
