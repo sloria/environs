@@ -233,7 +233,9 @@ def _preprocess_list(
 ) -> typing.Iterable:
     if ma.utils.is_iterable_but_not_string(value) or value is None:
         return value
-    return typing.cast("str", value).split(delimiter) if value != "" else []
+    if value == "":
+        return []
+    return [item.strip() for item in typing.cast("str", value).split(delimiter)]
 
 
 def _preprocess_dict(
