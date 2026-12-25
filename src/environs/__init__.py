@@ -477,9 +477,9 @@ class Env:
                 self._prefix = f"{old_prefix}{prefix}"
             yield self
         finally:
-            # explicitly reset the stored prefix on completion and exceptions
-            self._prefix = None
-        self._prefix = old_prefix
+            # Restore the previous prefix on completion and on exceptions,
+            # so an exception in a nested block keeps the outer prefix.
+            self._prefix = old_prefix
 
     def seal(self) -> None:
         """Validate parsed values and prevent new values from being added.
