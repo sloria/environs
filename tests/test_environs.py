@@ -866,6 +866,14 @@ class TestNestedPrefix:
             assert env.str("STR") == "foo"
             assert env("NOT_FOUND", "mydefault") == "mydefault"
 
+    def test_nested_prefixed_exception_restores_outer_prefix(self, env: environs.Env):
+        with env.prefixed("APP_"):
+            with pytest.raises(environs.EnvError, match="APP_NESTED_MISSING"):
+                with env.prefixed("NESTED_"):
+                    env.str("MISSING")
+            # The outer prefix must survive the inner block's exception.
+            assert env.str("STR") == "foo"
+
     def test_dump_with_nested_prefixed(self, env: environs.Env):
         with env.prefixed("APP_"):
             with env.prefixed("NESTED_"):

@@ -9,6 +9,9 @@ Bug fixes:
 - `env.list` strips whitespace around each item, consistent with `env.dict`
   ([#528](https://github.com/sloria/environs/issues/528)).
   Thanks [arynull](https://github.com/arynull) for reporting.
+- Restore the previous prefix when an exception is raised within an
+  `env.prefixed()` block ([#530](https://github.com/sloria/environs/pull/530)).
+  Thanks [Jelly-RayTian](https://github.com/Jelly-RayTian) for the PR.
 
 ## 15.3.0 (2026-12-08)
 
