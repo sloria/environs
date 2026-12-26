@@ -116,9 +116,8 @@ def _field2method(
                 **kwargs,
             )
         else:
-            parsed_subcast = _make_subcast_field(subcast) if subcast else ma.fields.Raw
             field = typing.cast("FieldFactory", field_or_factory)(
-                subcast=parsed_subcast,
+                subcast=subcast,
                 validate=validate,
                 load_default=load_default,
             )
@@ -199,30 +198,30 @@ def _func2method(func: typing.Callable[..., _T], method_name: str) -> typing.Any
     return method
 
 
-def _make_subcast_field(
-    subcast: Subcast,
-) -> type[ma.fields.Field]:
+def _make_subcast_field(subcast: Subcast | None, **kwargs) -> ma.fields.Field:
+    if isinstance(subcast, ma.fields.Field):
+        return subcast
     if isinstance(subcast, type) and subcast in ma.Schema.TYPE_MAPPING:
         inner_field = ma.Schema.TYPE_MAPPING[subcast]
     elif isinstance(subcast, type) and issubclass(subcast, ma.fields.Field):
         inner_field = subcast
     elif callable(subcast):
+        cast: typing.Callable[[str], typing.Any] = subcast
 
         class SubcastField(ma.fields.Field):
             def _deserialize(self, value, *args, **kwargs):
                 if not isinstance(value, str):
                     return value
-                return subcast(value)  # type: ignore[operator]
+                return cast(value)
 
         inner_field = SubcastField
     else:
-        inner_field = ma.fields.Raw
-    return inner_field
+        return ma.fields.Raw()
+    return inner_field(**kwargs)
 
 
 def _make_list_field(*, subcast: Subcast | None, **kwargs) -> ma.fields.List:
-    inner_field = _make_subcast_field(subcast) if subcast else ma.fields.Raw
-    return ma.fields.List(inner_field, **kwargs)
+    return ma.fields.List(_make_subcast_field(subcast), **kwargs)
 
 
 def _preprocess_list(
@@ -249,16 +248,8 @@ def _preprocess_dict(
 ) -> typing.Mapping:
     if isinstance(value, Mapping):
         return value
-    subcast_keys_instance: ma.fields.Field
-    if subcast_keys:
-        subcast_keys_instance = _make_subcast_field(subcast_keys)(**kwargs)
-    else:
-        subcast_keys_instance = ma.fields.Raw()
-    subcast_values_instance: ma.fields.Field
-    if subcast_values:
-        subcast_values_instance = _make_subcast_field(subcast_values)(**kwargs)
-    else:
-        subcast_values_instance = ma.fields.Raw()
+    subcast_keys_instance = _make_subcast_field(subcast_keys, **kwargs)
+    subcast_values_instance = _make_subcast_field(subcast_values, **kwargs)
 
     return {
         subcast_keys_instance.deserialize(
