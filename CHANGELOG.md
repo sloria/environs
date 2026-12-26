@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Bug fixes:
+
+- Expand `${VAR:-default}` when the default contains a colon, such as a URL,
+  with `expand_vars=True`.
+
 ## 15.3.1 (2026-12-25)
 
 Bug fixes:
