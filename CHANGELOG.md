@@ -1,5 +1,12 @@
 # Changelog
 
+## 15.3.2 (unreleased)
+
+Bug fixes:
+
+- Remove the backslash from an escaped `\$` when `expand_vars=True` and the same
+  value also expands a variable.
+
 ## 15.3.1 (2026-12-25)
 
 Bug fixes:

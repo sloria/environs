@@ -1286,6 +1286,17 @@ class TestExpandVars:
         set_env({"ESCAPED_EXPAND": r"\${ESCAPED}", "ESCAPED": "fail"})
         assert env.str("ESCAPED_EXPAND") == r"${ESCAPED}"
 
+    def test_escaped_expand_next_to_expanded(self, env: environs.Env, set_env):
+        set_env(
+            {
+                "MIXED": r"\${NAME} is ${NAME}, cost \$5",
+                "NAME": "x",
+                "NESTED": "${MIXED}!",
+            }
+        )
+        assert env.str("MIXED") == "${NAME} is x, cost $5"
+        assert env.str("NESTED") == "${NAME} is x, cost $5!"
+
     def test_composite_types(self, env: environs.Env, set_env):
         set_env(
             {

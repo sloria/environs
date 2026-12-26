@@ -618,9 +618,10 @@ class Env:
             _, env_value, _ = self._get_from_environ(env_key, env_default, proxied=True)
             if env_value is Ellipsis:
                 return parsed_key, env_value, env_key
-            ret += value[prev_start : match.start()] + env_value
+            # Unescape only the literal text, not the expanded value
+            ret += value[prev_start : match.start()].replace(r"\$", "$") + env_value
             prev_start = match.end()
-        ret += value[prev_start:]
+        ret += value[prev_start:].replace(r"\$", "$")
 
         return parsed_key, ret, env_key
 
