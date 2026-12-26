@@ -226,6 +226,31 @@ class TestCasting:
         set_env({"DICT": "expr1=1 < 2,expr2=(1+1) = 2"})
         assert env.dict("DICT") == {"expr1": "1 < 2", "expr2": "(1+1) = 2"}
 
+    def test_dict_item_without_key_value_delimiter(
+        self,
+        set_env,
+        env: environs.Env,
+    ):
+        set_env({"DICT": "key1=1,key2"})
+        with pytest.raises(
+            environs.EnvValidationError,
+            match=r'Environment variable "DICT" invalid',
+        ):
+            env.dict("DICT")
+
+    def test_dict_item_without_key_value_delimiter_not_eager(self, set_env):
+        set_env({"DICT": "key1=1,key2", "PORT": "notint"})
+        env = environs.Env(eager=False)
+        assert env.dict("DICT") is None
+        assert env.int("PORT") is None
+        with pytest.raises(environs.EnvValidationError) as exc:
+            env.seal()
+        assert set(exc.value.error_messages) == {"DICT", "PORT"}
+
+    def test_dict_with_trailing_delimiter(self, set_env, env: environs.Env):
+        set_env({"DICT": "key1=1,key2=2,"})
+        assert env.dict("DICT") == {"key1": "1", "key2": "2"}
+
     def test_decimal_cast(self, set_env, env: environs.Env):
         set_env({"DECIMAL": "12.34"})
         assert env.decimal("DECIMAL") == Decimal("12.34")
