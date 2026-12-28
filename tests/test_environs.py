@@ -1282,6 +1282,26 @@ class TestExpandVars:
         )
         assert env.str("PGURL") == "postgres://gnarvaja:secret@localhost"
 
+    def test_circular_expands(self, env: environs.Env, set_env):
+        set_env(
+            {
+                "SELF": "${SELF}",
+                "FIRST": "${SECOND}",
+                "SECOND": "${FIRST}",
+                "EMBEDDED": "prefix ${EMBEDDED}",
+            },
+        )
+        with pytest.raises(environs.EnvError, match="Circular variable expansion"):
+            env.str("SELF")
+        with pytest.raises(environs.EnvError, match="Circular variable expansion"):
+            env.str("FIRST")
+        with pytest.raises(environs.EnvError, match="Circular variable expansion"):
+            env.str("EMBEDDED")
+
+    def test_repeated_expand_is_not_circular(self, env: environs.Env, set_env):
+        set_env({"REPEATED": "${WORD} ${WORD}", "WORD": "hello"})
+        assert env.str("REPEATED") == "hello hello"
+
     def test_escaped_expand(self, env: environs.Env, set_env):
         set_env({"ESCAPED_EXPAND": r"\${ESCAPED}", "ESCAPED": "fail"})
         assert env.str("ESCAPED_EXPAND") == r"${ESCAPED}"

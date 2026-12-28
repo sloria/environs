@@ -547,6 +547,7 @@ class Env:
         default: typing.Any,
         *,
         proxied: _BoolType = False,
+        expanding: tuple[_StrType, ...] = (),
     ) -> tuple[_StrType, typing.Any, _StrType | None]:
         """Access a value from os.environ. Handles proxied variables,
         e.g. SMTP_LOGIN={{MAILGUN_LOGIN}}.
@@ -559,7 +560,7 @@ class Env:
         to get a proxy env key.
         """
         env_key, value, proxied_key = self._resolve_from_environ(
-            key, default, proxied=proxied
+            key, default, proxied=proxied, expanding=expanding
         )
         if self.ignore_empty and not proxied and _is_blank(value):
             value = default
@@ -571,6 +572,7 @@ class Env:
         default: typing.Any,
         *,
         proxied: _BoolType,
+        expanding: tuple[_StrType, ...] = (),
     ) -> tuple[_StrType, typing.Any, _StrType | None]:
         env_key = self._get_key(key, omit_prefix=proxied)
         value = self._get_value(env_key, default)
@@ -578,6 +580,7 @@ class Env:
         if self.ignore_empty and proxied and default is not Ellipsis and _is_blank(value):
             value = default
         if hasattr(value, "strip"):
+            expanding = (*expanding, env_key)
             expand_match = self.expand_vars and _EXPANDED_VAR_PATTERN.fullmatch(value)
             if expand_match:  # Full match expand_vars - special case keep default
                 proxied_key: _StrType = expand_match.groups()[0]
@@ -588,34 +591,57 @@ class Env:
                     value == default
                 ):  # if we have used default, don't use it recursively
                     default = Ellipsis
+                elif proxied_key in expanding:
+                    raise EnvError(
+                        "Circular variable expansion: "
+                        + " -> ".join((*expanding, proxied_key)),
+                    )
                 return (
                     key,
-                    self._get_from_environ(proxied_key, default, proxied=True)[1],
+                    self._get_from_environ(
+                        proxied_key,
+                        default,
+                        proxied=True,
+                        expanding=expanding,
+                    )[1],
                     proxied_key,
                 )
             expand_search = self.expand_vars and _EXPANDED_VAR_PATTERN.search(value)
             if (
                 expand_search
             ):  # Multiple or in text match expand_vars - General case - default lost
-                return self._expand_vars(env_key, value)
+                return self._expand_vars(env_key, value, expanding=expanding)
             # Remove escaped $
             if self.expand_vars and r"\$" in value:
                 value = value.replace(r"\$", "$")
         return env_key, value, None
 
     def _expand_vars(
-        self, parsed_key: _StrType, value: _StrType
+        self,
+        parsed_key: _StrType,
+        value: _StrType,
+        *,
+        expanding: tuple[_StrType, ...] = (),
     ) -> tuple[_StrType, typing.Any, _StrType | None]:
         ret = ""
         prev_start = 0
         for match in _EXPANDED_VAR_PATTERN.finditer(value):
             env_key = match.group(1)
+            if env_key in expanding:
+                raise EnvError(
+                    "Circular variable expansion: " + " -> ".join((*expanding, env_key)),
+                )
             env_default = match.group(2)
             if env_default is None:  # noqa: SIM108
                 env_default = Ellipsis
             else:
                 env_default = env_default[2:]  # trim ':-' from default
-            _, env_value, _ = self._get_from_environ(env_key, env_default, proxied=True)
+            _, env_value, _ = self._get_from_environ(
+                env_key,
+                env_default,
+                proxied=True,
+                expanding=expanding,
+            )
             if env_value is Ellipsis:
                 return parsed_key, env_value, env_key
             ret += value[prev_start : match.start()] + env_value
