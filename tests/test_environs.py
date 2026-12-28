@@ -730,6 +730,27 @@ class TestCustomTypes:
             env.https_url("NOT_SET")
         assert excinfo.value.args[0] == 'Environment variable "NOT_SET" not set'
 
+    def test_add_parser_from_field_cannot_override_existing_parser(
+        self, set_env, env: environs.Env
+    ):
+        class HTTPSURL(fields.Field):
+            def _deserialize(self, value, *args, **kwargs):
+                return "https://" + value
+
+        with pytest.raises(environs.ParserConflictError):
+            env.add_parser_from_field("url", HTTPSURL)
+
+        set_env({"URL": "https://test.test/"})
+        assert env.url("URL").geturl() == "https://test.test/"
+
+        env.add_parser_from_field("https_url", HTTPSURL)
+        with pytest.raises(environs.ParserConflictError):
+            env.add_parser_from_field("https_url", HTTPSURL)
+
+        env.add_parser("custom", lambda value: value)
+        with pytest.raises(environs.ParserConflictError):
+            env.add_parser_from_field("custom", HTTPSURL)
+
 
 class TestDumping:
     def test_dump(self, set_env, env: environs.Env):

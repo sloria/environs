@@ -532,6 +532,10 @@ class Env:
         """Register a new parser method with name ``name``,
         given a marshmallow ``Field``.
         """
+        if hasattr(self, name):
+            raise ParserConflictError(
+                f"Env already has a method with name '{name}'. Use a different name.",
+            )
         self.__custom_parsers__[name] = _field2method(field_cls, method_name=name)
 
     def dump(self) -> typing.Mapping[_StrType, typing.Any]:
