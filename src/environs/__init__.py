@@ -622,7 +622,7 @@ class Env:
             prev_start = match.end()
         ret += value[prev_start:]
 
-        return parsed_key, ret, env_key
+        return parsed_key, ret, None
 
     def _get_key(self, key: _StrType, *, omit_prefix: _BoolType = False) -> _StrType:
         return self._prefix + key if self._prefix and not omit_prefix else key

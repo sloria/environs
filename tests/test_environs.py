@@ -1286,6 +1286,16 @@ class TestExpandVars:
         set_env({"ESCAPED_EXPAND": r"\${ESCAPED}", "ESCAPED": "fail"})
         assert env.str("ESCAPED_EXPAND") == r"${ESCAPED}"
 
+    def test_invalid_expanded_value_names_parsed_variable(
+        self, env: environs.Env, set_env
+    ):
+        set_env({"SERVICE_URL": "http://${SERVICE_HOST}", "SERVICE_HOST": "localhost"})
+        with pytest.raises(
+            environs.EnvValidationError,
+            match='Environment variable "SERVICE_URL" invalid',
+        ):
+            env.int("SERVICE_URL")
+
     def test_composite_types(self, env: environs.Env, set_env):
         set_env(
             {
