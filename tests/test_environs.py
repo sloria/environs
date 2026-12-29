@@ -1472,3 +1472,12 @@ class TestFileAwareEnv:
         fa_env = environs.FileAwareEnv()
         fa_env.read_env(env_file)
         assert fa_env.str("MY_KEY") == "secret_value"
+
+
+def test_prefixed_proxied_value_is_recorded_under_prefixed_name(set_env):
+    set_env({"APP_HOST": "${DB_HOST}", "DB_HOST": "db", "HOST": "other"})
+    env = environs.Env(expand_vars=True)
+    with env.prefixed("APP_"):
+        env.str("HOST")
+    env.str("HOST")
+    assert env.dump() == {"APP_HOST": "db", "HOST": "other"}

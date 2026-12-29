@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Bug fixes:
+
+- Record a `${VAR}` value under its prefixed name inside `env.prefixed()`, so
+  `env.dump()` and `env.seal()` errors no longer drop the prefix.
+
 ## 15.3.1 (2026-12-25)
 
 Bug fixes:
