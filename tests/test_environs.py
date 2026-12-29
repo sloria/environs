@@ -774,6 +774,20 @@ class TestDumping:
 
         assert env.dump() == {"URL": "https://test.test"}
 
+    def test_dump_url_with_none_default(self, env: environs.Env):
+        parsed = urllib.parse.urlparse("https://example.com")
+        assert env.url("MISSING_URL", default=None) is None
+        assert env.url("DEFAULT_URL", default=parsed) == parsed
+        assert env.dump() == {
+            "MISSING_URL": None,
+            "DEFAULT_URL": "https://example.com",
+        }
+
+    def test_url_field_allow_none(self):
+        field = environs.fields.Url(allow_none=True)
+        assert field.deserialize(None) is None
+        assert field.serialize("url", {"url": None}) is None
+
 
 def test_repr(set_env, env: environs.Env):
     env = environs.Env(eager=True, expand_vars=True)

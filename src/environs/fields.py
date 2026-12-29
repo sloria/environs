@@ -139,8 +139,10 @@ class TimeDelta(fields.TimeDelta):
 class Url(fields.Url):
     """Same as `marshmallow.fields.Url` but deserializes to a `urllib.parse.ParseResult`."""
 
-    def _serialize(self, value: ParseResult, *args, **kwargs) -> str:  # type: ignore[override]
-        return value.geturl()
+    def _serialize(self, value: ParseResult | str | None, *args, **kwargs) -> str | None:
+        if isinstance(value, ParseResult):
+            return value.geturl()
+        return super()._serialize(value, *args, **kwargs)
 
     # Override deserialize rather than _deserialize because we need
     # to call urlparse *after* validation has occurred
@@ -150,8 +152,10 @@ class Url(fields.Url):
         attr: str | None = None,
         data: typing.Mapping[str, typing.Any] | None = None,
         **kwargs,
-    ) -> ParseResult:
+    ) -> ParseResult | None:
         if isinstance(value, ParseResult):
             return value
-        ret = typing.cast("str", super().deserialize(value, attr, data, **kwargs))
+        ret = super().deserialize(value, attr, data, **kwargs)
+        if ret is None:
+            return None
         return urlparse(ret)
