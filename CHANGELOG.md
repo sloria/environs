@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Bug fixes:
+
+- Raise `EnvValidationError` instead of `OverflowError` or `ValueError` when
+  parsing out-of-range duration strings with `env.timedelta`.
+
 ## 15.3.1 (2026-12-25)
 
 Bug fixes:
