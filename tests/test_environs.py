@@ -412,6 +412,12 @@ class TestCasting:
         assert isinstance(res, pathlib.Path)
         assert res == default_value
 
+    def test_empty_path_raises_error(self, set_env, env: environs.Env):
+        set_env({"PTH": ""})
+        with pytest.raises(environs.EnvError) as excinfo:
+            env.path("PTH")
+        assert "Not a valid path" in excinfo.value.args[0]
+
     def test_log_level_cast(self, set_env, env: environs.Env):
         set_env(
             {
