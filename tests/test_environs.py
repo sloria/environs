@@ -1311,6 +1311,38 @@ class TestExpandVars:
         )
         assert env.str("B") == "Val_A;Val_B;"
 
+    def test_prefixed_full_expand_vars_dump(self, env: environs.Env, set_env):
+        set_env(
+            {
+                "APP_LOGIN": "${APP_USER}",
+                "APP_USER": "app_user",
+                "DB_LOGIN": "${DB_USER}",
+                "DB_USER": "db_user",
+            },
+        )
+        with env.prefixed("APP_"):
+            assert env.str("LOGIN") == "app_user"
+        with env.prefixed("DB_"):
+            assert env.str("LOGIN") == "db_user"
+        assert env.dump() == {
+            "APP_LOGIN": "app_user",
+            "DB_LOGIN": "db_user",
+        }
+
+    def test_prefixed_full_expand_vars_deferred_validation(self, set_env):
+        env = environs.Env(expand_vars=True, eager=False)
+        set_env(
+            {
+                "APP_PORT": "${RAW_PORT}",
+                "RAW_PORT": "not-an-int",
+            },
+        )
+        with env.prefixed("APP_"):
+            assert env.int("PORT") is None
+        with pytest.raises(environs.EnvValidationError) as excinfo:
+            env.seal()
+        assert excinfo.value.error_messages == {"APP_PORT": ["Not a valid integer."]}
+
 
 class TestFileAwareEnv:
     @pytest.fixture

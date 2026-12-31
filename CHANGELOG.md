@@ -1,5 +1,11 @@
 # Changelog
 
+## 15.3.2 (unreleased)
+
+Bug fixes:
+
+- `Env.dump` and `Env.seal` use the prefixed name for a variable whose value is a `${...}` reference.
+
 ## 15.3.1 (2026-12-25)
 
 Bug fixes:
