@@ -1,5 +1,12 @@
 # Changelog
 
+## unreleased
+
+Bug fixes:
+
+- Fix `env.dump()` raising `AttributeError` when `env.url()` has a `None`
+  default, and preserve `None` when deserializing `Url(allow_none=True)`.
+
 ## 15.3.1 (2026-12-25)
 
 Bug fixes:
