@@ -358,7 +358,7 @@ class Env:
         ),
     )
     json: FieldMethod[_ListType | _DictType] = _field2method(
-        ma.fields.Raw,
+        fields.Json,
         "json",
         preprocess=_preprocess_json,
     )

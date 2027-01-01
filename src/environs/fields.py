@@ -16,6 +16,18 @@ from urllib.parse import ParseResult, urlparse
 from marshmallow import ValidationError, fields
 
 
+class Json(fields.Raw):
+    """Same as `marshmallow.fields.Raw` but allows `None` by default.
+
+    JSON `null` is a valid JSON value, so it should parse to `None`
+    rather than raise a validation error.
+    """
+
+    def __init__(self, *args, **kwargs) -> None:
+        kwargs.setdefault("allow_none", True)
+        super().__init__(*args, **kwargs)
+
+
 class Path(fields.Field[pathlib.Path]):
     def _serialize(self, value: pathlib.Path | None, *args, **kwargs) -> str | None:
         if value is None:
