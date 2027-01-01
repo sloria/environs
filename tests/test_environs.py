@@ -245,6 +245,10 @@ class TestCasting:
         set_env({"JSON": '{"foo": "bar", "baz": [1, 2, 3]}'})
         assert env.json("JSON") == {"foo": "bar", "baz": [1, 2, 3]}
 
+    def test_json_null_cast(self, set_env, env: environs.Env):
+        set_env({"JSON": "null"})
+        assert env.json("JSON") is None
+
     def test_invalid_json_raises_error(self, set_env, env: environs.Env):
         set_env({"JSON": "foo"})
         with pytest.raises(environs.EnvError) as exc:
