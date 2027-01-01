@@ -103,15 +103,18 @@ class TimeDelta(fields.TimeDelta):
                 # Try GEP-2257 matching
                 match = self._GEP_2257_REGEX.match(value)
                 if match is not None and any(groups := match.groups(default=0)):
-                    return timedelta(
-                        weeks=int(groups[0]),
-                        days=int(groups[1]),
-                        hours=int(groups[2]),
-                        minutes=int(groups[3]),
-                        seconds=int(groups[4]),
-                        milliseconds=int(groups[5]),
-                        microseconds=int(groups[6]),
-                    )
+                    try:
+                        return timedelta(
+                            weeks=int(groups[0]),
+                            days=int(groups[1]),
+                            hours=int(groups[2]),
+                            minutes=int(groups[3]),
+                            seconds=int(groups[4]),
+                            milliseconds=int(groups[5]),
+                            microseconds=int(groups[6]),
+                        )
+                    except (OverflowError, ValueError) as error:
+                        raise self.make_error("invalid") from error
 
             # Try ISO 8601 matching
             elif data_format == "iso8601" and (
@@ -131,7 +134,10 @@ class TimeDelta(fields.TimeDelta):
                         total_seconds += float(parts["minutes"]) * 60
                     if parts.get("seconds") is not None:
                         total_seconds += float(parts["seconds"])
-                return timedelta(seconds=sign * total_seconds)
+                try:
+                    return timedelta(seconds=sign * total_seconds)
+                except (OverflowError, ValueError) as error:
+                    raise self.make_error("invalid") from error
 
         return super()._deserialize(value, *args, **kwargs)
 

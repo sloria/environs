@@ -373,6 +373,23 @@ class TestCasting:
         set_env({"TIMEDELTA": "PT0S"})
         assert env.timedelta("TIMEDELTA", format="iso8601") == dt.timedelta()
 
+        # Out-of-range durations raise EnvValidationError instead of OverflowError/ValueError
+        for raw in ("9999999999w", "-9999999999w", "1" * 5000 + "s"):
+            set_env({"TIMEDELTA": raw})
+            with pytest.raises(
+                environs.EnvValidationError,
+                match=r"Not a valid period of time\.",
+            ):
+                env.timedelta("TIMEDELTA")
+
+        for raw in ("P9999999999D", "-P9999999999D", "P" + "9" * 400 + "D"):
+            set_env({"TIMEDELTA": raw})
+            with pytest.raises(
+                environs.EnvValidationError,
+                match=r"Not a valid period of time\.",
+            ):
+                env.timedelta("TIMEDELTA", format="iso8601")
+
     def test_time_cast(self, set_env, env: environs.Env):
         set_env({"TIME": "10:30"})
         assert env.time("TIME") == dt.time(hour=10, minute=30, second=0)
@@ -1030,6 +1047,25 @@ class TestDeferredValidation:
             "STR": ["Environment variable not set."],
             "INT": ["Environment variable not set."],
             "DTIME": ["Environment variable not set."],
+        }
+
+    def test_timedelta_overflow_deferred(self, env: environs.Env, set_env):
+        set_env(
+            {
+                "TD_GEP": "9999999999w",
+                "TD_ISO": "P9999999999D",
+                "PORT": "not-an-int",
+            },
+        )
+        assert env.timedelta("TD_GEP") is None
+        assert env.timedelta("TD_ISO", format="iso8601") is None
+        assert env.int("PORT") is None
+        with pytest.raises(environs.EnvValidationError) as excinfo:
+            env.seal()
+        assert excinfo.value.error_messages == {
+            "TD_GEP": ["Not a valid period of time."],
+            "TD_ISO": ["Not a valid period of time."],
+            "PORT": ["Not a valid integer."],
         }
 
     def test_cannot_add_after_seal(self, env: environs.Env, set_env):
