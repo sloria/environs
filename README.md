@@ -406,6 +406,8 @@ password: str = env.str("PASSWORD")  # => `value with leading and trailing white
 # export DOMAIN='http://myapp.com'
 # export COLOR=invalid
 
+import environs
+from environs import env
 from furl import furl
 
 
