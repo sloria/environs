@@ -532,6 +532,26 @@ class TestEnvFileReading:
         with pytest.raises(ValueError, match=r"path must be a filename"):
             assert env.read_env("tests")
 
+    @pytest.mark.parametrize(
+        ("recurse", "loaded", "expected"),
+        [(True, True, "from parent"), (False, False, "default")],
+    )
+    def test_read_env_skips_directory(
+        self, env: environs.Env, tmp_path, recurse, loaded, expected
+    ):
+        (tmp_path / ".env").write_text("FROM_PARENT=from parent")
+        (tmp_path / "project" / ".env").mkdir(parents=True)  # e.g. a virtualenv
+        # read_env() starts its search next to the calling file
+        code = compile(
+            f"result = env.read_env(recurse={recurse})",
+            str(tmp_path / "project" / "settings.py"),
+            "exec",
+        )
+        namespace = {"env": env}
+        exec(code, namespace)
+        assert namespace["result"] is loaded
+        assert env("FROM_PARENT", "default") == expected
+
     def test_read_env_return_path(self, env: environs.Env):
         path = env.read_env(return_path=True)
         env_path = str(HERE / ".env")
