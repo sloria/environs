@@ -190,6 +190,24 @@ class TestCasting:
         set_env({"DICT": "1=value1,2=value2"})
         assert env.dict("DICT", subcast_keys=int) == {1: "value1", 2: "value2"}
 
+    def test_dict_with_subcast_key_alias(self, set_env, env: environs.Env):
+        set_env({"DICT": "1=value1,2=value2"})
+        assert env.dict("DICT", subcast_key=int) == {1: "value1", 2: "value2"}
+
+    def test_unsupported_subcast_raises(self, set_env, env: environs.Env):
+        # 'subcast' is only meaningful for Env.list(); silently ignoring it
+        # elsewhere hides typos such as env.dict(..., subcast=int).
+        set_env({"DICT": "key1=1", "STR": "value"})
+        with pytest.raises(TypeError):
+            env.dict("DICT", subcast=int)
+        with pytest.raises(TypeError):
+            env.str("STR", subcast=int)
+
+    def test_list_unknown_kwarg_raises(self, set_env, env: environs.Env):
+        set_env({"LIST": "1,2,3"})
+        with pytest.raises(TypeError):
+            env.list("LIST", bogus=1)
+
     def test_custom_subcast_list(self, set_env, env: environs.Env):
         class CustomTuple(ma.fields.Field):
             def _deserialize(self, value: str, *args, **kwargs):

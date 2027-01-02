@@ -110,6 +110,12 @@ def _field2method(
             field_or_factory,
             ma.fields.Field,
         ):
+            if subcast is not None:
+                raise TypeError(
+                    f"Env.{method_name}() does not accept a 'subcast' argument; "
+                    "use 'subcast_keys'/'subcast_values' for Env.dict() "
+                    "or 'subcast' for Env.list()",
+                )
             field = field_or_factory(
                 validate=validate,
                 load_default=load_default,
@@ -121,6 +127,7 @@ def _field2method(
                 subcast=parsed_subcast,
                 validate=validate,
                 load_default=load_default,
+                **kwargs,
             )
         parsed_key, value, proxied_key = self._get_from_environ(name, default=Ellipsis)
         self._fields[parsed_key] = field
@@ -242,11 +249,16 @@ def _preprocess_dict(
     value: str | typing.Mapping,
     *,
     subcast_keys: Subcast | None = None,
+    subcast_key: Subcast | None = None,
     subcast_values: Subcast | None = None,
     delimiter: str = ",",
     key_value_delimiter: str = "=",
     **kwargs,
 ) -> typing.Mapping:
+    if subcast_key is not None:
+        if subcast_keys is not None:
+            raise TypeError("Pass only one of 'subcast_keys' and 'subcast_key'")
+        subcast_keys = subcast_key
     if isinstance(value, Mapping):
         return value
     subcast_keys_instance: ma.fields.Field
