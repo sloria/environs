@@ -1398,20 +1398,23 @@ class TestFileAwareEnv:
         ):
             fa_env.str("KEY")
 
-    def test_read_from_file_path_is_unreadable(self, fa_env, tmp_path, set_env):
+    def test_read_from_file_path_is_unreadable(
+        self, fa_env, tmp_path, set_env, monkeypatch
+    ):
         file_path = tmp_path / "secret_file"
-        file_path.write_text("value from file")
-        file_path.chmod(0o000)
-        set_env(
-            {
-                "KEY_FILE": str(file_path),
-            }
-        )
+        set_env({"KEY_FILE": str(file_path)})
 
+        # chmod(0) does not prevent reads on Windows or when running as root.
+        def deny_read(path):
+            assert path == file_path
+            raise PermissionError
+
+        monkeypatch.setattr(pathlib.Path, "read_text", deny_read)
         with pytest.raises(
             ValueError, match=r"The value of KEY_FILE must be a readable file path."
-        ):
-            assert fa_env.str("KEY")
+        ) as exc_info:
+            fa_env.str("KEY")
+        assert isinstance(exc_info.value.__cause__, PermissionError)
 
     def test_read_from_file_types(self, fa_env, set_env_file):
         set_env_file("KEY_BOOL", "true")
