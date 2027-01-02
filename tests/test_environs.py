@@ -190,6 +190,23 @@ class TestCasting:
         set_env({"DICT": "1=value1,2=value2"})
         assert env.dict("DICT", subcast_keys=int) == {1: "value1", 2: "value2"}
 
+    def test_list_with_field_instance(self, set_env, env: environs.Env):
+        set_env({"PORTS": "80,443"})
+        port = fields.Integer(validate=validate.Range(min=1, max=65535))
+        assert env.list("PORTS", subcast=port) == [80, 443]
+
+        set_env({"PORTS": "80,65536"})
+        with pytest.raises(environs.EnvValidationError):
+            env.list("PORTS", subcast=port)
+
+    def test_dict_with_field_instances(self, set_env, env: environs.Env):
+        set_env({"FLAGS": "1=on,2=off"})
+        assert env.dict(
+            "FLAGS",
+            subcast_keys=fields.Integer(),
+            subcast_values=fields.Boolean(),
+        ) == {1: True, 2: False}
+
     def test_custom_subcast_list(self, set_env, env: environs.Env):
         class CustomTuple(ma.fields.Field):
             def _deserialize(self, value: str, *args, **kwargs):
