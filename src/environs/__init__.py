@@ -67,7 +67,7 @@ _FloatType: typing.TypeAlias = float
 _ListType: typing.TypeAlias = list
 _DictType: typing.TypeAlias = dict
 
-_EXPANDED_VAR_PATTERN = re.compile(r"(?<!\\)\$\{([A-Za-z0-9_]+)(:-[^\}:]*)?\}")
+_EXPANDED_VAR_PATTERN = re.compile(r"(?<!\\)\$\{([A-Za-z0-9_]+)(:-[^\}]*)?\}")
 
 
 # Reexport marshmallow's validate module and ValidationError.

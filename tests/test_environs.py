@@ -1253,6 +1253,19 @@ class TestExpandVars:
         ):
             env.str("UNDEFINED")
 
+    def test_expand_default_containing_colon(self, env: environs.Env, set_env):
+        set_env(
+            {
+                "URL": "${SUBS_URL:-postgres://localhost:5432/db}",
+                "ADDR": "redis://${SUBS_HOST:-localhost:6379}/0",
+                "SET_URL": "${SUBSTI:-http://fallback}",
+                "SUBSTI": "substivalue",
+            },
+        )
+        assert env.str("URL") == "postgres://localhost:5432/db"
+        assert env.str("ADDR") == "redis://localhost:6379/0"
+        assert env.str("SET_URL") == "substivalue"
+
     def test_multiple_expands(self, env: environs.Env, set_env):
         set_env(
             {
