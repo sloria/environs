@@ -26,6 +26,10 @@ class Path(fields.Field[pathlib.Path]):
         if isinstance(value, pathlib.Path):
             return value
         ret = super()._deserialize(value, *args, **kwargs)
+        if not ret:
+            # pathlib.Path("") is Path("."), which would silently turn an
+            # empty value into the current directory.
+            raise ValidationError("Not a valid path.")
         return pathlib.Path(ret)
 
 
