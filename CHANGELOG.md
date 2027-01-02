@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Bug fixes:
+
+- Raise `EnvError` instead of recursing forever when variables expanded
+  with `expand_vars=True` reference each other in a cycle.
+
 ## 15.3.1 (2026-12-25)
 
 Bug fixes:
