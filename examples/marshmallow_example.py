@@ -16,7 +16,7 @@ class PathField(ma.fields.Field):
         return str(value)
 
 
-env.parser_from_field("path", PathField)
+env.add_parser_from_field("path", PathField)
 
 static_path = env.path("STATIC_PATH")
 assert isinstance(static_path, pathlib.Path)
